@@ -1,0 +1,23 @@
+BLUESTOCK FINTECH - DAY 1 DATA QUALITY SUMMARY
+============================================================
+
+DATASET SUMMARY
+------------------------------------------------------------
+fund_master: 40 rows, 15 columns, 0 missing values, 0 duplicate rows
+nav_history: 46000 rows, 3 columns, 0 missing values, 0 duplicate rows
+aum_by_fund_house: 90 rows, 5 columns, 0 missing values, 0 duplicate rows
+monthly_sip_inflows: 48 rows, 6 columns, 12 missing values, 0 duplicate rows
+category_inflows: 144 rows, 3 columns, 0 missing values, 0 duplicate rows
+industry_folio_count: 21 rows, 6 columns, 0 missing values, 0 duplicate rows
+scheme_performance: 40 rows, 19 columns, 0 missing values, 0 duplicate rows
+investor_transactions: 32778 rows, 13 columns, 0 missing values, 0 duplicate rows
+portfolio_holdings: 322 rows, 8 columns, 0 missing values, 0 duplicate rows
+benchmark_indices: 8050 rows, 3 columns, 0 missing values, 0 duplicate rows
+
+AMFI CODE VALIDATION
+------------------------------------------------------------
+PASS: Every AMFI code in fund_master exists in nav_history.
+
+INITIAL ASSESSMENT
+------------------------------------------------------------
+All ten provided datasets were inspected for structure, missing values and duplicate records. Further cleaning and transformation will be performed during Day 2 of the project.
