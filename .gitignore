@@ -22,3 +22,13 @@ venv/
 # Logs and temporary files
 *.log
 *.tmp
+
+# SQLite databases
+*.db
+*.sqlite
+*.sqlite3
+
+# SQLite databases
+*.db
+*.sqlite
+*.sqlite3
