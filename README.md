@@ -121,3 +121,31 @@ Bluestock-Mutual-Fund-Analytics/
     ├── clean_nav_history.py
     ├── clean_scheme_performance.py
     └── live_nav_fetch.py
+
+
+## Key Deliverables
+
+| Deliverable | Location |
+|---|---|
+| SQLite Database | `bluestock_mf.db` |
+| EDA Notebook | `notebooks/EDA_Analysis.ipynb` |
+| Performance Notebook | `notebooks/Performance_Analytics.ipynb` |
+| Advanced Analytics Notebook | `notebooks/Advanced_Analytics.ipynb` |
+| SQL Schema | `sql/schema.sql` |
+| SQL Queries | `sql/queries.sql` |
+| Performance Reports | `reports/` |
+| VaR/CVaR Report | `reports/var_cvar_report.csv` |
+| Sector HHI Report | `reports/sector_hhi.csv` |
+| Rolling Sharpe Chart | `reports/charts/rolling_sharpe_chart.png` |
+| Fund Recommender | `src/recommender.py` |
+| Master Pipeline | `src/run_pipeline.py` |
+| Final PDF Report | `reports/final/Final_Report.pdf` |
+| Final Presentation | `reports/final/Bluestock_MF_Presentation.pptx` |
+| Power BI Dashboard | `powerbi/Bluestock-Mutual-Fund-Analytics.pbix` |
+
+## Run the Data Pipeline
+
+From the project root:
+
+```bash
+python3 src/run_pipeline.py
