@@ -1,58 +1,101 @@
-"""
-BLUESTOCK FINTECH - MUTUAL FUND ANALYTICS PLATFORM
-DAY 1: LIVE NAV DATA FETCH
-
-Purpose:
-    Fetch historical NAV data for selected mutual fund schemes from mfapi.in,
-    convert the JSON response into Pandas DataFrames, and save the results
-    as raw CSV files.
-
-API:
-    https://api.mfapi.in/mf/{scheme_code}
-"""
-
 from pathlib import Path
 import time
+
 import pandas as pd
 import requests
 
 
-# PROJECT PATHS
 BASE_DIR = Path(__file__).resolve().parent.parent
-RAW_DATA_DIR = BASE_DIR / "data" / "raw"
-RAW_DATA_DIR.mkdir(parents=True, exist_ok=True)
+RAW_DIR = BASE_DIR / "data" / "raw"
+FUND_MASTER = RAW_DIR / "01_fund_master.csv"
 
-# MFAPI CONFIGURATION
-BASE_API_URL = "https://api.mfapi.in/mf"
 
+# Project AMFI code -> current AMFI code and current AMFI scheme name
 SCHEMES = {
-    "125497": "HDFC_Top_100_Direct",
-    "119551": "SBI_Bluechip",
-    "120503": "ICICI_Bluechip",
-    "118632": "Nippon_Large_Cap",
-    "119092": "Axis_Bluechip",
-    "120841": "Kotak_Bluechip",
+    125497: {
+        "current_code": 102000,
+        "current_name": "HDFC Large Cap Fund - Growth Option - Regular Plan",
+    },
+    119551: {
+        "current_code": 103504,
+        "current_name": "SBI Large Cap FUND-REGULAR PLAN GROWTH",
+    },
+    120503: {
+        "current_code": 108466,
+        "current_name": "ICICI Prudential Large Cap Fund (erstwhile Bluechip Fund) - Growth",
+    },
+    118632: {
+        "current_code": 106235,
+        "current_name": "Nippon India Large Cap Fund- Growth Plan -Growth Option",
+    },
+    119092: {
+        "current_code": 112277,
+        "current_name": "Axis Large Cap Fund - Regular Plan - Growth",
+    },
+    120841: {
+        "current_code": 114458,
+        "current_name": "Kotak Large Cap Fund - Growth",
+    },
 }
 
-# FETCH NAV DATA
-def fetch_nav_data(scheme_code):
-    """
-    Fetch NAV history for one mutual fund scheme from mfapi.in.
 
-    Parameters
-    ----------
-    scheme_code : str
-        AMFI mutual fund scheme code.
+# Keep the existing project filenames
+OUTPUT_FILES = {
+    125497: "live_nav_125497_HDFC_Top_100_Direct.csv",
+    119551: "live_nav_119551_SBI_Bluechip.csv",
+    120503: "live_nav_120503_ICICI_Bluechip.csv",
+    118632: "live_nav_118632_Nippon_Large_Cap.csv",
+    119092: "live_nav_119092_Axis_Bluechip.csv",
+    120841: "live_nav_120841_Kotak_Bluechip.csv",
+}
 
-    Returns
-    -------
-    dict or None
-        JSON response returned by mfapi.in.
-    """
 
-    url = f"{BASE_API_URL}/{scheme_code}"
+def normalize_name(name):
+    return (
+        str(name)
+        .replace("\xa0", " ")
+        .strip()
+        .upper()
+        .replace("  ", " ")
+    )
 
-    print(f"\nRequesting: {url}")
+
+def load_fund_master():
+    if not FUND_MASTER.exists():
+        raise FileNotFoundError(
+            f"File not found: {FUND_MASTER}"
+        )
+
+    df = pd.read_csv(FUND_MASTER)
+
+    required = [
+        "amfi_code",
+        "scheme_name",
+        "fund_house",
+        "plan",
+    ]
+
+    missing = [
+        column
+        for column in required
+        if column not in df.columns
+    ]
+
+    if missing:
+        raise ValueError(
+            f"Missing columns in fund master: {missing}"
+        )
+
+    df["amfi_code"] = pd.to_numeric(
+        df["amfi_code"],
+        errors="coerce"
+    )
+
+    return df
+
+
+def fetch_nav(current_code):
+    url = f"https://api.mfapi.in/mf/{current_code}"
 
     try:
         response = requests.get(
@@ -60,373 +103,291 @@ def fetch_nav_data(scheme_code):
             timeout=30
         )
 
-        print(f"HTTP Status Code: {response.status_code}")
-
         response.raise_for_status()
 
-        json_data = response.json()
-
-        return json_data
+        return response.json()
 
     except requests.exceptions.Timeout:
         print(
-            f"ERROR: Request timed out for scheme "
-            f"{scheme_code}."
+            f"Request timed out for AMFI code {current_code}"
         )
+        return None
 
     except requests.exceptions.ConnectionError:
         print(
-            "ERROR: Unable to connect to mfapi.in. "
-            "Check your internet connection."
+            f"Connection error for AMFI code {current_code}"
         )
+        return None
 
     except requests.exceptions.HTTPError as error:
         print(
-            f"HTTP ERROR for scheme {scheme_code}: "
-            f"{error}"
+            f"HTTP error for AMFI code {current_code}: {error}"
         )
-
-    except requests.exceptions.RequestException as error:
-        print(
-            f"REQUEST ERROR for scheme {scheme_code}: "
-            f"{error}"
-        )
+        return None
 
     except ValueError:
         print(
-            f"ERROR: Invalid JSON response received "
-            f"for scheme {scheme_code}."
+            f"Invalid JSON response for AMFI code {current_code}"
         )
+        return None
 
-    return None
+    except requests.exceptions.RequestException as error:
+        print(
+            f"Request error for AMFI code {current_code}: {error}"
+        )
+        return None
 
-# VALIDATE API RESPONSE
-def validate_response(json_data, scheme_code):
-    """
-    Perform basic validation on the mfapi.in JSON response.
-    """
 
-    if json_data is None:
+def validate_metadata(current_code, expected_name, data):
+    if not isinstance(data, dict):
+        print("Invalid API response")
         return False
 
-    if not isinstance(json_data, dict):
-        print(
-            f"ERROR: Unexpected response structure "
-            f"for {scheme_code}."
-        )
-        return False
+    metadata = data.get("meta", {})
 
-    if "data" not in json_data:
-        print(
-            f"ERROR: 'data' field not found in API response "
-            f"for {scheme_code}."
-        )
-        return False
+    api_code = str(
+        metadata.get("scheme_code", "")
+    ).strip()
 
-    if not json_data["data"]:
-        print(
-            f"ERROR: NAV history is empty for "
-            f"{scheme_code}."
-        )
+    api_name = str(
+        metadata.get("scheme_name", "")
+    ).strip()
+
+    print(f"AMFI Code: {current_code}")
+    print(f"Expected: {expected_name}")
+    print(f"API: {api_name}")
+
+    if api_code:
+        if api_code != str(current_code):
+            print("AMFI code mismatch")
+            return False
+
+    expected_normalized = normalize_name(
+        expected_name
+    )
+
+    api_normalized = normalize_name(
+        api_name
+    )
+
+    if expected_normalized != api_normalized:
+        print("Scheme name mismatch")
         return False
 
     return True
 
-# DISPLAY FUND METADATA
-def display_metadata(json_data):
-    """
-    Print metadata returned by the API.
-    """
 
-    metadata = json_data.get("meta", {})
+def clean_nav_data(data):
+    nav_data = data.get("data", [])
 
-    print("\nFund Metadata")
-    print("-" * 60)
+    if not nav_data:
+        raise ValueError(
+            "No NAV data returned"
+        )
 
-    print(
-        "Fund House       :",
-        metadata.get("fund_house", "N/A")
+    df = pd.DataFrame(nav_data)
+
+    if "date" not in df.columns:
+        raise ValueError(
+            "NAV response does not contain date column"
+        )
+
+    if "nav" not in df.columns:
+        raise ValueError(
+            "NAV response does not contain nav column"
+        )
+
+    df["date"] = pd.to_datetime(
+        df["date"],
+        dayfirst=True,
+        errors="coerce"
     )
 
-    print(
-        "Scheme Type      :",
-        metadata.get("scheme_type", "N/A")
-    )
-
-    print(
-        "Scheme Category  :",
-        metadata.get("scheme_category", "N/A")
-    )
-
-    print(
-        "Scheme Code      :",
-        metadata.get("scheme_code", "N/A")
-    )
-
-    print(
-        "Scheme Name      :",
-        metadata.get("scheme_name", "N/A")
-    )
-
-# CONVERT JSON TO DATAFRAME
-def nav_to_dataframe(json_data, scheme_code):
-    """
-    Convert NAV history from the API response into a Pandas DataFrame.
-    """
-
-    nav_records = json_data["data"]
-
-    df = pd.DataFrame(nav_records)
-
-    if df.empty:
-        return df
-
-    # Add AMFI scheme code
-    df["amfi_code"] = str(scheme_code)
-
-    # Convert NAV to numeric
     df["nav"] = pd.to_numeric(
         df["nav"],
         errors="coerce"
     )
 
-    # mfapi.in generally returns dates as DD-MM-YYYY
-    df["date"] = pd.to_datetime(
-        df["date"],
-        format="%d-%m-%Y",
-        errors="coerce"
+    df = df.dropna(
+        subset=["date", "nav"]
     )
 
-    # Reorder columns
-    df = df[
-        [
-            "amfi_code",
-            "date",
-            "nav",
-        ]
+    df = df[df["nav"] > 0]
+
+    df = df.drop_duplicates(
+        subset=["date"]
+    )
+
+    df = df.sort_values(
+        "date"
+    )
+
+    return df[
+        ["date", "nav"]
     ]
 
-    # Sort oldest to newest for analytics
-    df = df.sort_values(
-        by="date"
-    ).reset_index(drop=True)
 
-    return df
-
-# BASIC DATA QUALITY VALIDATION
-def check_nav_quality(df):
-    """
-    Print basic quality checks for downloaded NAV data.
-    """
-
-    print("\nNAV Data Quality")
-    print("-" * 60)
-
-    print(f"Rows            : {len(df)}")
-    print(
-        f"Missing dates   : "
-        f"{df['date'].isna().sum()}"
-    )
-    print(
-        f"Missing NAVs    : "
-        f"{df['nav'].isna().sum()}"
-    )
-    print(
-        f"NAV <= 0        : "
-        f"{(df['nav'] <= 0).sum()}"
+def save_nav(project_code, current_code, df):
+    output_file = (
+        RAW_DIR /
+        OUTPUT_FILES[project_code]
     )
 
-    duplicates = df.duplicated(
-        subset=["amfi_code", "date"]
-    ).sum()
+    result = df.copy()
 
-    print(
-        f"Duplicate dates : {duplicates}"
+    result.insert(
+        0,
+        "amfi_code",
+        project_code
     )
 
-    if not df.empty:
-
-        print(
-            f"First NAV date  : "
-            f"{df['date'].min().date()}"
-        )
-
-        print(
-            f"Latest NAV date : "
-            f"{df['date'].max().date()}"
-        )
-
-# SAVE RAW CSV
-def save_nav_csv(df, scheme_code, scheme_name):
-    """
-    Save downloaded NAV history as a CSV file.
-    """
-
-    filename = (
-        f"live_nav_{scheme_code}_{scheme_name}.csv"
+    result.insert(
+        1,
+        "source_amfi_code",
+        current_code
     )
 
-    output_path = RAW_DATA_DIR / filename
-
-    df.to_csv(
-        output_path,
+    result.to_csv(
+        output_file,
         index=False,
         date_format="%Y-%m-%d"
     )
 
+    return output_file
+
+
+def process_scheme(project_code, scheme_info):
+    current_code = scheme_info["current_code"]
+    expected_name = scheme_info["current_name"]
+
+    print()
+    print("=" * 60)
     print(
-        f"\nSaved CSV: {output_path}"
+        f"Project AMFI Code: {project_code}"
     )
-
-    return output_path
-
-# FETCH ONE SCHEME
-def process_scheme(scheme_code, scheme_name):
-    """
-    Fetch, validate, transform, inspect and save one scheme.
-    """
-
-    print("\n" + "=" * 80)
     print(
-        f"FETCHING: {scheme_name} "
-        f"(AMFI CODE: {scheme_code})"
-    )
-    print("=" * 80)
-
-    json_data = fetch_nav_data(
-        scheme_code
+        f"Current AMFI Code: {current_code}"
     )
 
-    if not validate_response(
-        json_data,
-        scheme_code
+    data = fetch_nav(
+        current_code
+    )
+
+    if data is None:
+        print(
+            f"FAILED: {project_code}"
+        )
+        return False
+
+    if not validate_metadata(
+        current_code,
+        expected_name,
+        data
     ):
         print(
-            f"FAILED: {scheme_name}"
+            f"FAILED: {project_code}"
         )
-        return None
-
-    display_metadata(
-        json_data
-    )
-
-    df = nav_to_dataframe(
-        json_data,
-        scheme_code
-    )
-
-    if df.empty:
         print(
-            f"ERROR: No NAV records available for "
-            f"{scheme_name}."
+            "Reason: API and current AMFI mapping do not match"
         )
-        return None
+        return False
 
-    print("\nFirst 5 records:")
-    print(df.head())
+    try:
+        df = clean_nav_data(
+            data
+        )
 
-    print("\nLast 5 records:")
-    print(df.tail())
+    except ValueError as error:
+        print(
+            f"FAILED: {project_code}"
+        )
+        print(
+            f"Reason: {error}"
+        )
+        return False
 
-    check_nav_quality(
+    output_file = save_nav(
+        project_code,
+        current_code,
         df
     )
 
-    save_nav_csv(
-        df,
-        scheme_code,
-        scheme_name
+    print(
+        f"Rows saved: {len(df):,}"
     )
 
     print(
-        f"\nSUCCESS: {scheme_name}"
+        f"Saved: {output_file}"
     )
 
-    return df
+    print(
+        f"SUCCESS: {project_code}"
+    )
 
-# MAIN PROGRAM
+    return True
+
+
 def main():
+    print("Live NAV Fetch")
+    print()
 
-    print("\n" + "=" * 80)
-    print("BLUESTOCK FINTECH - LIVE NAV DATA INGESTION")
-    print("=" * 80)
+    try:
+        master = load_fund_master()
 
-    successful_downloads = []
-    failed_downloads = []
+        print(
+            f"Fund master loaded: {len(master)} rows"
+        )
 
-    for scheme_code, scheme_name in SCHEMES.items():
+    except Exception as error:
+        print(
+            f"ERROR: {error}"
+        )
+        return
+
+    successful = []
+    failed = []
+
+    for project_code, scheme_info in SCHEMES.items():
 
         result = process_scheme(
-            scheme_code,
-            scheme_name
+            project_code,
+            scheme_info
         )
 
-        if result is not None:
-            successful_downloads.append(
-                scheme_code
-            )
-        else:
-            failed_downloads.append(
-                scheme_code
+        if result:
+            successful.append(
+                project_code
             )
 
-        # Small pause between API requests
+        else:
+            failed.append(
+                project_code
+            )
+
         time.sleep(1)
 
-    print("\n\n" + "=" * 80)
-    print("LIVE NAV INGESTION SUMMARY")
-    print("=" * 80)
-
+    print()
+    print("=" * 60)
+    print("Live NAV Fetch Summary")
     print(
-        f"\nTotal schemes requested : "
-        f"{len(SCHEMES)}"
+        f"Total: {len(SCHEMES)}"
+    )
+    print(
+        f"Successful: {len(successful)}"
+    )
+    print(
+        f"Failed: {len(failed)}"
     )
 
-    print(
-        f"Successful downloads    : "
-        f"{len(successful_downloads)}"
-    )
-
-    print(
-        f"Failed downloads        : "
-        f"{len(failed_downloads)}"
-    )
-
-    if successful_downloads:
+    if successful:
         print(
-            "\nSuccessful AMFI codes:"
+            f"Successful codes: {successful}"
         )
 
-        for code in successful_downloads:
-            print(
-                f"  {code} - {SCHEMES[code]}"
-            )
-
-    if failed_downloads:
+    if failed:
         print(
-            "\nFailed AMFI codes:"
+            f"Failed codes: {failed}"
         )
-
-        for code in failed_downloads:
-            print(
-                f"  {code} - {SCHEMES[code]}"
-            )
-
-    if len(successful_downloads) == len(SCHEMES):
-
-        print("\n" + "=" * 80)
-        print(
-            "ALL LIVE NAV DATA FETCHED SUCCESSFULLY"
-        )
-        print("=" * 80)
-
-    else:
-
-        print("\n" + "=" * 80)
-        print(
-            "LIVE NAV INGESTION COMPLETED WITH SOME FAILURES"
-        )
-        print("=" * 80)
 
 
 if __name__ == "__main__":
