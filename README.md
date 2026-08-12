@@ -1,8 +1,6 @@
 # Bluestock Mutual Fund Analytics
 
-An end-to-end mutual fund analytics project covering data cleaning, SQL-based data management, exploratory data analysis, fund performance analytics, live NAV retrieval, and an interactive Power BI dashboard.
-
----
+An end-to-end Indian mutual fund analytics project covering data ingestion, data cleaning, SQLite-based data management, exploratory data analysis, fund performance and risk analytics, live NAV retrieval, and an interactive Power BI dashboard.
 
 ## Project Overview
 
@@ -16,11 +14,11 @@ This project analyzes Indian mutual fund data to understand:
 - Benchmark performance
 - Investor demographics and transaction behavior
 - Portfolio sector allocation
-- Urban (T30) and emerging (B30) market participation
+- T30 and B30 market participation
+- Mutual fund NAV trends
+- Fund-level performance rankings
 
-The project combines Python, Pandas, SQLite, SQL, statistical analysis, and Power BI into a complete analytics workflow.
-
----
+The project combines Python, Pandas, NumPy, SQLite, SQL, statistical analysis, visualization, live NAV retrieval, and Microsoft Power BI into an end-to-end analytics workflow.
 
 ## Objectives
 
@@ -28,14 +26,30 @@ The main objectives of the project are to:
 
 1. Clean and prepare mutual fund datasets for analysis.
 2. Build a structured SQLite analytical database.
-3. Perform exploratory data analysis across industry, investor, and fund-level data.
-4. Calculate important fund performance and risk metrics.
-5. Compare mutual funds against their benchmarks.
-6. Retrieve and validate current NAV data.
-7. Build an interactive Power BI dashboard.
-8. Generate actionable insights from mutual fund industry data.
+3. Perform exploratory data analysis across industry, investor, and fund-level datasets.
+4. Calculate fund performance and risk metrics.
+5. Compare mutual funds against benchmark indices.
+6. Retrieve and validate current and historical NAV data.
+7. Build a composite fund performance scorecard.
+8. Develop an interactive Power BI dashboard.
+9. Generate analytical insights from mutual fund industry data.
 
----
+## Key Analytics
+
+The project calculates and analyzes:
+
+- 1-Year CAGR
+- 3-Year CAGR
+- 5-Year CAGR
+- Sharpe Ratio
+- Sortino Ratio
+- Alpha
+- Beta
+- Maximum Drawdown
+- Tracking Error
+- Expense Ratio
+- Benchmark Comparison
+- Fund Performance Scorecard
 
 ## Technology Stack
 
@@ -43,64 +57,67 @@ The main objectives of the project are to:
 |---|---|
 | Programming | Python |
 | Data Analysis | Pandas, NumPy |
-| Visualization | Matplotlib, Seaborn |
+| Visualization | Matplotlib, Seaborn, Plotly |
 | Database | SQLite |
 | Query Language | SQL |
 | Notebook Environment | Jupyter Notebook |
 | Dashboard | Microsoft Power BI |
-| Live Data | AMFI / MFAPI |
+| Live NAV Data | AMFI / MFAPI |
 | Version Control | Git & GitHub |
-
----
 
 ## Project Structure
 
 ```text
-Bluestock_MF_Analytics/
+Bluestock-Mutual-Fund-Analytics/
 │
-├── data/
-│   ├── raw/
-│   │   ├── 01_fund_master.csv
-│   │   ├── 02_nav_history.csv
-│   │   ├── 03_aum_by_fund_house.csv
-│   │   ├── 04_monthly_sip_inflows.csv
-│   │   ├── 05_category_inflows.csv
-│   │   ├── 06_industry_folio_count.csv
-│   │   ├── 07_scheme_performance.csv
-│   │   ├── 08_investor_transactions.csv
-│   │   ├── 09_portfolio_holdings.csv
-│   │   ├── 10_benchmark_indices.csv
-│   │   └── live_nav_*.csv
-│   │
-│   └── processed/
-│       ├── clean_nav.csv
-│       ├── clean_performance.csv
-│       └── clean_transactions.csv
+├── bluestock_mf.db
+├── requirements.txt
+├── README.md
+├── .gitignore
 │
 ├── notebooks/
 │   ├── Day2_SQLite_Load.ipynb
 │   ├── EDA_Analysis.ipynb
 │   └── Performance_Analytics.ipynb
 │
+├── powerbi/
+│   └── Bluestock-Mutual-Fund-Analytics.pbix
+│
 ├── reports/
 │   ├── alpha_beta.csv
+│   ├── data_dictionary.md
+│   ├── day1_data_quality_summary.txt
 │   ├── fund_cagr.csv
 │   ├── fund_scorecard.csv
 │   ├── max_drawdown.csv
 │   ├── sharpe_ratio.csv
 │   ├── sortino_ratio.csv
 │   ├── tracking_error.csv
+│   │
 │   └── charts/
+│       ├── 02_AUM_Growth.png
+│       ├── 04_Category_Inflow_Heatmap.png
+│       ├── 05_Age_Group_Distribution.png
+│       ├── 06_SIP_Boxplot_Age.png
+│       ├── 07_Gender_Distribution.png
+│       ├── 08_Statewise_SIP.png
+│       ├── 09_T30_B30_Distribution.png
+│       ├── 11_NAV_Correlation.png
+│       ├── 14_Risk_Grade.png
+│       ├── 15_Return_Distribution.png
+│       ├── 17_Top10_CAGR.png
+│       ├── 18_Sharpe_Ratio.png
+│       ├── 19_Sortino_Ratio.png
+│       ├── 20_Benchmark_Comparison.png
+│       └── 21_Fund_Scorecard.png
 │
 ├── sql/
 │   ├── schema.sql
 │   └── queries.sql
 │
-├── src/
-│   ├── clean_investor_transactions.py
-│   ├── clean_nav_history.py
-│   ├── clean_scheme_performance.py
-│   └── live_nav_fetch.py
-│
-├── .gitignore
-└── README.md
+└── src/
+    ├── data_ingestion.py
+    ├── clean_investor_transactions.py
+    ├── clean_nav_history.py
+    ├── clean_scheme_performance.py
+    └── live_nav_fetch.py
