@@ -5,10 +5,9 @@ The script:
 1. Validates the input file and required columns.
 2. Converts AMFI codes, dates and NAV values to appropriate types.
 3. Removes invalid and duplicate observations.
-4. Sorts observations by fund and date.
-5. Preserves the original trading-date observations.
-
-No artificial calendar dates or forward-filled NAV values are created.
+4. Reindexes each fund to daily frequency.
+5. Forward-fills NAV values for weekends and holidays.
+6. Saves the cleaned NAV dataset.
 """
 
 from pathlib import Path
@@ -85,18 +84,22 @@ def clean_nav_history():
         df["nav"] <= 0
     )
 
-    invalid_nav_count = invalid_nav.sum()
+    invalid_nav_count = int(
+        invalid_nav.sum()
+    )
 
     df = df.loc[
         ~invalid_nav
     ].copy()
 
-    duplicate_count = df.duplicated(
-        subset=[
-            "amfi_code",
-            "date",
-        ]
-    ).sum()
+    duplicate_count = int(
+        df.duplicated(
+            subset=[
+                "amfi_code",
+                "date",
+            ]
+        ).sum()
+    )
 
     df = df.drop_duplicates(
         subset=[
@@ -113,7 +116,77 @@ def clean_nav_history():
         ]
     )
 
-    df = df.reset_index(
+    cleaned_funds = []
+
+    for amfi_code, fund_df in df.groupby(
+        "amfi_code"
+    ):
+        fund_df = fund_df[
+            [
+                "date",
+                "nav",
+            ]
+        ].copy()
+
+        fund_df = fund_df.set_index(
+            "date"
+        )
+
+        full_dates = pd.date_range(
+            start=fund_df.index.min(),
+            end=fund_df.index.max(),
+            freq="D"
+        )
+
+        fund_df = fund_df.reindex(
+            full_dates
+        )
+
+        fund_df["amfi_code"] = amfi_code
+
+        fund_df["nav"] = (
+            fund_df["nav"]
+            .ffill()
+        )
+
+        fund_df.index.name = "date"
+
+        fund_df = fund_df.reset_index()
+
+        cleaned_funds.append(
+            fund_df[
+                [
+                    "amfi_code",
+                    "date",
+                    "nav",
+                ]
+            ]
+        )
+
+    if not cleaned_funds:
+        raise ValueError(
+            "No valid NAV records remain after cleaning."
+        )
+
+    df = pd.concat(
+        cleaned_funds,
+        ignore_index=True
+    )
+
+    df = df.dropna(
+        subset=["nav"]
+    )
+
+    df = df[
+        df["nav"] > 0
+    ]
+
+    df = df.sort_values(
+        [
+            "amfi_code",
+            "date",
+        ]
+    ).reset_index(
         drop=True
     )
 
@@ -132,7 +205,7 @@ def clean_nav_history():
     )
 
     print(
-        f"Rows after cleaning: {len(df)}"
+        f"Rows after daily reindexing: {len(df)}"
     )
 
     print(
